@@ -37,17 +37,23 @@ const BUBBLE_MIN_ROWS = BUBBLE_BOTTOM + WELCOME_ROWS
 const GAME_MIN_COLUMNS = GAME_RIGHT + GAME_COLUMNS + 10
 const BUBBLE_MIN_COLUMNS = BUBBLE_RIGHT + WELCOME_COLUMNS + 10
 
-// The last response's figure; before there is one (a reopened or just compacted
-// session), a local estimate of what the context holds.
+// How close the context is to auto-compact, as a percent: the cat's last stage
+// should come before compaction, not after it. With auto-compact off, the
+// model's whole window. Before a response's figure (a reopened or just
+// compacted session), a local estimate of what the context holds.
 async function measure($: EngineInterface, context: SessionContextUsage) {
   let percent = context.percent
-  if (percent === undefined) {
-    try {
-      const usage = await $.session.usage({ breakdown: 'summary' })
-      percent = usage.context.percent ?? usage.context.breakdown?.percentage
-    } catch {
-      // No estimate: the cat stays perky until a real reading.
+  try {
+    const { breakdown } = (await $.session.usage({ breakdown: 'summary' })).context
+    const tokens = context.tokens ?? (context.percent === undefined ? breakdown?.totalTokens : undefined)
+    const threshold = breakdown?.isAutoCompactEnabled ? breakdown.autoCompactThreshold : undefined
+    if (threshold && tokens !== undefined) {
+      percent = Math.min(100, Math.round((tokens / threshold) * 100))
+    } else {
+      percent ??= breakdown?.percentage
     }
+  } catch {
+    // No estimate: the cat keeps the response's figure, or stays perky.
   }
   await update($, fill, () => percent ?? 0)
 }
@@ -101,6 +107,20 @@ export const register: Register = on => {
   on('session.measure', async ($, e, next) => {
     if (e.changed.includes('context')) await measure($, e.context)
     return next(e)
+  })
+
+  // After the conversation compacts, the cat wakes up at once instead of
+  // napping until the next response.
+  on('session.compact', async ($, e, next) => {
+    const result = await next(e)
+    if (e.trigger !== 'precompute' && e.agentId === undefined && result.messages) {
+      try {
+        await measure($, (await $.session.usage()).context)
+      } catch {
+        // The next response's figure brings it.
+      }
+    }
+    return result
   })
 
   // The speech bubble shows once ever. Saved as soon as it is on screen, so

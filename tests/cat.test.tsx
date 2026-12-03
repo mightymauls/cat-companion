@@ -389,3 +389,28 @@ test('hovering a tired cat makes it yawn, then float hearts', async ($, on) => {
     await ui.unmount()
   }
 })
+
+test('the cat counts toward auto-compact, and perks up after a compaction', async ($, on) => {
+  on('session.measure', (_, e) => ({ changed: e.changed }) as never)
+  let totalTokens = 92000
+  const breakdown = () => ({ totalTokens, percentage: 9, isAutoCompactEnabled: true, autoCompactThreshold: 100000 })
+  on('session.usage', () => ({ value: { startedAt: 0, rateLimits: [], context: { window: 1000000, breakdown: breakdown() } } }) as never)
+  on('session.compact', () => {
+    totalTokens = 6000
+    return { messages: [{ role: 'user', text: 'Summary so far', toolUses: [] }] } as never
+  })
+  const ui = await $.ui.mount(SITE)
+  const has = async (hex: string) =>
+    (await ui.findAll({ type: 'Box', in: 'cat' })).some(b => JSON.stringify(b).includes(hex))
+  const Z = '#8a8f9c', RED = '#e5484d'
+
+  // 92k of a 1M window is 9%, but 92% of the way to compacting at 100k.
+  await $.session.measure({ changed: ['context'], rateLimits: [], context: { window: 1000000, tokens: 92000, percent: 9 } } as never)
+  expect(await has(RED)).toBe(true)
+  await $.session.measure({ changed: ['context'], rateLimits: [], context: { window: 1000000, tokens: 75000, percent: 8 } } as never)
+  expect(await has(Z)).toBe(true)
+
+  await $.session.compact({ trigger: 'auto', messages: [{ role: 'user', text: 'hi', toolUses: [] }] } as never)
+  expect((await has(Z)) || (await has(RED))).toBe(false)
+  await ui.unmount()
+})

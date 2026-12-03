@@ -30,14 +30,14 @@ The first time the cat appears, it says thank you in a speech bubble for about 1
 
 ## What it does
 
-| Context used | The cat |
+| Context used, on the way to auto-compact | The cat |
 | --- | --- |
 | Under 50% | Blinks and swishes its tail |
 | 50–69% | Yawns now and then |
 | 70–89% | Curls up and naps |
 | 90% and up | Hops up and down under a red "!" |
 
-Below 70%, it also walks in place while Claude works. The percentage is of the model's full context window, so if auto-compact runs first you may not see the later stages.
+Below 70%, it also walks in place while Claude works. The percentage counts toward the point where auto-compact runs, so the alarm comes just before the conversation compacts, and the cat perks back up right after. With auto-compact off, it counts toward the model's full context window.
 
 With reduced motion on, it holds a still pose for each stage. It hides when the window is too small for it, and it does not replace Claude Code's own mascot.
 
@@ -100,6 +100,10 @@ None to run. The cat runs on your computer and never calls a Claude model. Only 
 | `/cat-game` | Up to about 120 each time |
 
 The commands don't make Claude respond, and their replies are marked as for you alone, so Claude doesn't read them. Claude Code may still record the command itself with a short note, which Claude would read along with your later messages until the conversation is compacted or cleared. The command figures are estimates from the length of that text, not exact counts, and can change with Claude Code's version.
+
+## What's new
+
+**0.10.0, December 2026:** Updated for Claude Code's new auto-compact. Auto-compact now runs well before the model's context window is full, so the cat used to stay perky right up to the compaction and almost never yawned, napped or raised the alarm. The cat now counts toward the point where auto-compact runs, so its stages line up with when your conversation will compact, and it perks back up as soon as a compaction finishes.
 
 ## License
 
